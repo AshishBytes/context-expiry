@@ -1,0 +1,8 @@
+{
+  "pathReplacements": {
+    "src/legacy-auth.ts": "src/auth.ts"
+  },
+  "scriptReplacements": {
+    "test:e2e": "test:integration"
+  }
+}

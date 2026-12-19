@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - name: Self-scan
+        run: node dist/src/index.js . --strict
+      - run: npm run demo
+      - run: npm pack --dry-run
+
+  action-smoke:
+    name: GitHub Action smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: ./
+        with:
+          directory: '.'
+          strict: 'true'
+
+  sarif-schema:
+    name: SARIF output matches the official 2.1.0 schema
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: node dist/src/index.js examples/monorepo --recursive --today 2027-01-15 --format sarif > out.sarif || test $? -eq 1
+      - name: Validate against the SARIF 2.1.0 JSON schema
+        run: |
+          curl -sSfL https://json.schemastore.org/sarif-2.1.0.json -o sarif-schema.json
+          python3 -m pip install --quiet jsonschema
+          python3 -c "import json, jsonschema; jsonschema.validate(json.load(open('out.sarif')), json.load(open('sarif-schema.json'))); print('SARIF valid')"

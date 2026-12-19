@@ -1,0 +1,4 @@
+{
+  "pathReplacements": { "src/components/Btn.tsx": "src/components/Button.tsx" },
+  "scriptReplacements": { "e2e": "test:e2e" }
+}

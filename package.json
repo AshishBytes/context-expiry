@@ -1,0 +1,68 @@
+{
+  "name": "context-expiry",
+  "version": "0.1.0",
+  "description": "Offline linter for temporary and stale AI coding-agent instructions (AGENTS.md, CLAUDE.md, .cursorrules, Copilot)",
+  "author": "Gnana Nishitha Chowdary Aluri",
+  "homepage": "https://github.com/nishitha1818/context-expiry#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nishitha1818/context-expiry.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nishitha1818/context-expiry/issues"
+  },
+  "type": "commonjs",
+  "main": "dist/src/api.js",
+  "types": "dist/src/api.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/api.d.ts",
+      "default": "./dist/src/api.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "context-expiry": "./dist/src/index.js"
+  },
+  "files": [
+    "dist/src",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "dev": "npm run build --silent && node dist/src/index.js",
+    "test": "npm run build && node --test dist/tests/*.test.js",
+    "prepack": "npm run build",
+    "prepublishOnly": "npm test",
+    "demo": "npm run build --silent && node scripts/demo.cjs"
+  },
+  "keywords": [
+    "context-expiry",
+    "context-engineering",
+    "ai",
+    "agents",
+    "linter",
+    "developer-tools",
+    "ci",
+    "agents-md",
+    "claude-md",
+    "cursorrules",
+    "copilot",
+    "llm"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "20.19.25",
+    "typescript": "5.9.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1,0 +1,8 @@
+---
+description: General conventions. Use npm here is just metadata, not an instruction.
+globs: src/**/*.ts
+alwaysApply: true
+---
+Use pnpm.
+
+Never import from `packages/legacy-utils/` anymore; it was removed.

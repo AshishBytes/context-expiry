@@ -1,0 +1,75 @@
+name: ContextExpiry
+description: Check temporary and stale AI instructions for expired dates, broken references, conflicts and token bloat.
+author: Gnana Nishitha Chowdary Aluri
+branding:
+  icon: clock
+  color: orange
+inputs:
+  directory:
+    description: Target directory relative to the workflow workspace.
+    required: false
+    default: '.'
+  strict:
+    description: Fail on warnings (true or false).
+    required: false
+    default: 'false'
+  expiry-only:
+    description: Scan only expiry annotations (true or false).
+    required: false
+    default: 'false'
+  recursive:
+    description: Also scan nested instruction files in subdirectories, for monorepos (true or false).
+    required: false
+    default: 'false'
+  format:
+    description: Report format - text, json or sarif.
+    required: false
+    default: 'text'
+  output-file:
+    description: Write the report to this file instead of the log (e.g. context-expiry.sarif for code scanning).
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Build ContextExpiry from action source
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: |
+        npm ci --ignore-scripts --no-audit --no-fund
+        npm run build
+    - name: Scan instruction files (read-only)
+      shell: bash
+      env:
+        CONTEXT_EXPIRY_DIR: ${{ inputs.directory }}
+        CONTEXT_EXPIRY_STRICT: ${{ inputs.strict }}
+        CONTEXT_EXPIRY_ONLY: ${{ inputs['expiry-only'] }}
+        CONTEXT_EXPIRY_RECURSIVE: ${{ inputs.recursive }}
+        CONTEXT_EXPIRY_FORMAT: ${{ inputs.format }}
+        CONTEXT_EXPIRY_OUTPUT: ${{ inputs['output-file'] }}
+      run: |
+        args=()
+        case "$CONTEXT_EXPIRY_STRICT" in
+          true) args+=(--strict) ;;
+          false) ;;
+          *) echo 'strict must be true or false' >&2; exit 2 ;;
+        esac
+        case "$CONTEXT_EXPIRY_ONLY" in
+          true) args+=(--expiry-only) ;;
+          false) ;;
+          *) echo 'expiry-only must be true or false' >&2; exit 2 ;;
+        esac
+        case "$CONTEXT_EXPIRY_RECURSIVE" in
+          true) args+=(--recursive) ;;
+          false) ;;
+          *) echo 'recursive must be true or false' >&2; exit 2 ;;
+        esac
+        case "$CONTEXT_EXPIRY_FORMAT" in
+          text|json|sarif) args+=(--format "$CONTEXT_EXPIRY_FORMAT") ;;
+          *) echo 'format must be text, json or sarif' >&2; exit 2 ;;
+        esac
+        if [ -n "$CONTEXT_EXPIRY_OUTPUT" ]; then
+          node "$GITHUB_ACTION_PATH/dist/src/index.js" "${args[@]}" -- "$CONTEXT_EXPIRY_DIR" > "$CONTEXT_EXPIRY_OUTPUT"
+        else
+          node "$GITHUB_ACTION_PATH/dist/src/index.js" "${args[@]}" -- "$CONTEXT_EXPIRY_DIR"
+        fi

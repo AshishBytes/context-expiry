@@ -1,0 +1,7 @@
+{
+  "name": "context-expiry-demo-fixture",
+  "private": true,
+  "scripts": {
+    "test:integration": "node --test"
+  }
+}

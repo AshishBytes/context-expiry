@@ -1,0 +1,6 @@
+---
+description: React rules
+globs: packages/web/**/*.tsx
+---
+<!-- context-expiry: 2027-01-05; id: react-18-pin; owner: web-team; reason: React 19 upgrade -->
+Stay on React 18 until the upgrade lands.
