@@ -22,7 +22,7 @@
     "./package.json": "./package.json"
   },
   "bin": {
-    "context-expiry": "./dist/src/index.js"
+    "context-expiry": "dist/src/index.js"
   },
   "files": [
     "dist/src",
