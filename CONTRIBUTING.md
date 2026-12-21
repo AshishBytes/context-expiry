@@ -42,8 +42,18 @@ npm run demo
 
 ## Releasing (maintainers)
 
-1. Update the version in `package.json` (`npm version <patch|minor|major> --no-git-tag-version`) and move `Unreleased` entries in the changelog under the new version.
-2. Commit, then tag: `git tag -a vX.Y.Z -m "vX.Y.Z"` and `git push --follow-tags`.
-3. The [release workflow](.github/workflows/release.yml) runs the tests, publishes to npm with provenance and creates the GitHub release. It needs an `NPM_TOKEN` repository secret.
+Releases publish to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers) (OIDC), so no npm token is stored in GitHub.
+
+One-time setup:
+
+1. Publish the first version manually: `npm login`, then `npm publish --access public` from a clean checkout of `main`.
+2. On npmjs.com, open the package → **Settings → Trusted publishing** → add GitHub Actions with owner `nishitha1818`, repository `context-expiry`, workflow `release.yml` and environment `npm`.
+3. In the GitHub repository, create the `npm` environment with yourself as a required reviewer and a deployment rule for tags matching `v*`.
+
+Each release:
+
+1. Update the version (`npm version <patch|minor|major> --no-git-tag-version`) and move `Unreleased` changelog entries under the new version.
+2. Commit, merge to `main`, then tag and push: `git tag -a vX.Y.Z -m "vX.Y.Z"` and `git push origin vX.Y.Z`.
+3. Approve the waiting deployment in the Actions tab. The [release workflow](.github/workflows/release.yml) tests, publishes with provenance and creates the GitHub release. It skips steps that are already done, so re-running it is safe.
 
 Please don't include private company code or secrets in bug reports or fixtures.
