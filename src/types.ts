@@ -1,6 +1,12 @@
 export type Severity = 'error' | 'warning';
 export type RuleSetting = Severity | 'off';
-export type RuleId = 'dead-paths' | 'dead-scripts' | 'token-bloat' | 'conflicting-tools' | 'context-expiry' | 'context-expiry-soon';
+export type RuleId =
+  | 'dead-paths'
+  | 'dead-scripts'
+  | 'token-bloat'
+  | 'conflicting-tools'
+  | 'context-expiry'
+  | 'context-expiry-soon';
 export interface TextEdit {
   start: number;
   end: number;
@@ -14,7 +20,7 @@ export interface LintIssue {
   line?: number;
   message: string;
   fix?: TextEdit;
-  expiry?: {code: string; expiresOn?: string; id?: string; owner?: string; reason?: string; instructionLine?: number};
+  expiry?: { code: string; expiresOn?: string; id?: string; owner?: string; reason?: string; instructionLine?: number };
 }
 export interface ContextFile {
   name: string;

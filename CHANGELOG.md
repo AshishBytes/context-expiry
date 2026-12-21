@@ -22,7 +22,7 @@ First public open-source release.
 - Monorepo support: `--recursive` (or `"recursive": true`) scans nested instruction files, resolving paths against each file's folder, scripts against the nearest `package.json`, and package-manager conflicts per folder. Dependency and build folders are skipped; `exclude` adds more.
 - Cursor rules: `.cursor/rules/**/*.mdc` is discovered by default, and YAML frontmatter is not linted as instructions.
 - SARIF 2.1.0 output (`--format sarif`) for GitHub code scanning, plus `recursive`, `format` and `output-file` action inputs.
-- Composite GitHub Action, combined and monorepo demos, and 112 automated tests.
+- Composite GitHub Action, combined and monorepo demos, and 114 automated tests.
 - Symlinked instruction files (such as `CLAUDE.md` -> `AGENTS.md`) are scanned once through their in-repository target; links outside the repository are skipped with a note.
 - Windows-friendly parsing: a UTF-8 byte-order mark in `package.json`, `.context-expiry.json` or an instruction file is tolerated.
 

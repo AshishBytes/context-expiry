@@ -17,7 +17,7 @@ describe('ContextExpiry rules', () => {
     fs.writeFileSync(path.join(tmpDir, 'src', 'valid.ts'), 'export const x = 1;');
     fs.writeFileSync(
       path.join(tmpDir, 'package.json'),
-      JSON.stringify({ scripts: { build: 'tsc', test: 'node --test' } })
+      JSON.stringify({ scripts: { build: 'tsc', test: 'node --test' } }),
     );
   });
 

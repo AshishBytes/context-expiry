@@ -5,17 +5,25 @@ import { inlineSpans } from '../markdown';
 
 // Explicit run invocations only; skip complex/chained/workspace commands.
 const SCRIPT = /^(?:npm|pnpm|yarn|bun)\s+run\s+([a-zA-Z0-9_:@.-]+)(?:\s+--(?:\s+[\w.-]+)*)?$/;
-type Scripts = {path: string; has: (name: string) => boolean};
+type Scripts = { path: string; has: (name: string) => boolean };
 
 function loadScripts(root: string, pkgPath: string): Scripts | undefined {
   const raw = readRepoFile(root, pkgPath);
   if (raw === undefined) return;
   let pkg: unknown;
-  try { pkg = JSON.parse(raw.replace(/^\uFEFF/, '')); } catch { throw new Error(`Cannot validate scripts: ${pkgPath} contains invalid JSON.`); }
+  try {
+    pkg = JSON.parse(raw.replace(/^\uFEFF/, ''));
+  } catch {
+    throw new Error(`Cannot validate scripts: ${pkgPath} contains invalid JSON.`);
+  }
   if (!pkg || typeof pkg !== 'object' || Array.isArray(pkg)) throw new Error(`Invalid ${pkgPath}: expected an object.`);
-  const scripts = (pkg as {scripts?: unknown}).scripts ?? {};
-  if (typeof scripts !== 'object' || scripts === null || Array.isArray(scripts)) throw new Error(`Invalid ${pkgPath}: scripts must be an object.`);
-  return {path: pkgPath, has: name => Object.hasOwn(scripts, name) && typeof (scripts as Record<string, unknown>)[name] === 'string'};
+  const scripts = (pkg as { scripts?: unknown }).scripts ?? {};
+  if (typeof scripts !== 'object' || scripts === null || Array.isArray(scripts))
+    throw new Error(`Invalid ${pkgPath}: scripts must be an object.`);
+  return {
+    path: pkgPath,
+    has: name => Object.hasOwn(scripts, name) && typeof (scripts as Record<string, unknown>)[name] === 'string',
+  };
 }
 
 /**
@@ -23,10 +31,12 @@ function loadScripts(root: string, pkgPath: string): Scripts | undefined {
  * instruction file's scope, so packages/web/AGENTS.md uses packages/web/package.json.
  */
 export function checkDeadScripts(files: ContextFile[], root: string, config: Config = defaults()): LintIssue[] {
-  const commands = files.flatMap(file => inlineSpans(file.content).flatMap(span => {
-    const match = SCRIPT.exec(span.value);
-    return match && !match[1].startsWith('-') ? [{file, span, match}] : [];
-  }));
+  const commands = files.flatMap(file =>
+    inlineSpans(file.content).flatMap(span => {
+      const match = SCRIPT.exec(span.value);
+      return match && !match[1].startsWith('-') ? [{ file, span, match }] : [];
+    }),
+  );
   if (!commands.length) return [];
   // Every package.json from the file's scope up to the root, nearest first.
   const cache = new Map<string, Scripts[]>();
@@ -38,7 +48,7 @@ export function checkDeadScripts(files: ContextFile[], root: string, config: Con
     cache.set(scope, result);
     return result;
   };
-  return commands.flatMap(({file, span, match}) => {
+  return commands.flatMap(({ file, span, match }) => {
     const name = match[1];
     const packages = chain(scopeOf(file.name));
     if (!packages.length || config.ignoreScripts.includes(name)) return [];
@@ -49,10 +59,17 @@ export function checkDeadScripts(files: ContextFile[], root: string, config: Con
     const replacement = config.scriptReplacements[name];
     const fixable = replacement && defined(replacement);
     const start = span.start + match[0].indexOf(name, match[0].indexOf('run') + 3);
-    return [{
-      rule: 'dead-scripts', severity: 'error', file: file.name, line: span.line,
-      message: `Referenced script '${name}' is not defined in ${scripts.path}${packages.length > 1 ? ' or an enclosing package.json' : ''}.` + (fixable ? ` Verified replacement: '${replacement}'.` : ''),
-      ...(fixable ? {fix: {start, end:start+name.length, original:name, replacement}} : {})
-    }] as LintIssue[];
+    return [
+      {
+        rule: 'dead-scripts',
+        severity: 'error',
+        file: file.name,
+        line: span.line,
+        message:
+          `Referenced script '${name}' is not defined in ${scripts.path}${packages.length > 1 ? ' or an enclosing package.json' : ''}.` +
+          (fixable ? ` Verified replacement: '${replacement}'.` : ''),
+        ...(fixable ? { fix: { start, end: start + name.length, original: name, replacement } } : {}),
+      },
+    ] as LintIssue[];
   });
 }

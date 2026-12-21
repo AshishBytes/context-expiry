@@ -20,6 +20,7 @@ npm run demo
 | `npm run typecheck` | Type-check without emitting |
 | `npm test` | Build and run the full test suite |
 | `npm run demo` | Run the end-to-end demo on a temporary copy of `examples/combined-demo` |
+| `npm run format` / `npm run format:check` | Format with, or check against, the pinned Prettier version (CI runs the check) |
 
 ## Pull requests
 
@@ -27,11 +28,13 @@ npm run demo
 2. Create a branch from `main` and keep each pull request focused on one change.
 3. Add positive and negative tests for new or changed behaviour.
 4. Add a line under `Unreleased` in [CHANGELOG.md](CHANGELOG.md) for user-facing changes.
-5. Make sure `npm test` and `node dist/src/index.js . --strict` pass. CI runs both on Node 20, 22 and 24.
+5. Make sure `npm test`, `npm run format:check` and `node dist/src/index.js . --strict` pass. CI runs them on Node 20, 22 and 24.
+6. Keep the TypeScript compiler warning-free: `tsconfig.json` enables `strict` plus unused-code and implicit-return checks.
 
 ## Design principles
 
 - Keep the runtime dependency-free and the checks deterministic and offline.
+- Treat instruction files as untrusted input: escape output with `escapeControl`, write files only through `replaceFile`, and avoid backtracking-prone regular expressions on unbounded lines.
 - Rule modules receive typed configuration and structured repository files; severity is controlled centrally by the engine.
 - To add a rule: add its ID and default in `src/types.ts` and `src/config.ts`, implement it in `src/rules/`, register it in `src/engine.ts`, and cover it in `tests/`.
 - The expiry scanner and renewal planner in `src/expiry/core.ts` must stay side-effect-free. Only the CLI's explicit `--apply-renewal` writes an approved date change.

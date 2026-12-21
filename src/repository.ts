@@ -5,8 +5,14 @@ import { ContextFile } from './types';
 /** Plain repo-relative names only; reject traversal, absolute paths and wildcards. */
 export function relativeName(value: string): string | undefined {
   const name = value.replace(/^\.\//, '').replace(/\/$/, '');
-  if (!name || name.includes('`') || /[\\:*?<>|"\x00-\x1f]/.test(name) || name.startsWith('/') ||
-      name.split('/').some(part => !part || part === '..' || part === '.')) return;
+  if (
+    !name ||
+    name.includes('`') ||
+    /[\\:*?<>|"\x00-\x1f]/.test(name) ||
+    name.startsWith('/') ||
+    name.split('/').some(part => !part || part === '..' || part === '.')
+  )
+    return;
   return name;
 }
 export type Entry = 'file' | 'directory' | 'missing' | 'unsupported';
@@ -37,18 +43,27 @@ export function readRepoFile(root: string, name: string): string | undefined {
   if (kind !== 'file') throw new Error(`Cannot read ${name}: expected a regular repository file (no symlinks).`);
   const bytes = fs.readFileSync(path.join(root, name));
   // Reject malformed UTF-8 instead of silently corrupting a file during a fix.
-  try { return new TextDecoder('utf-8', {fatal:true, ignoreBOM:true}).decode(bytes); }
-  catch { throw new Error(`Cannot read ${name}: invalid UTF-8.`); }
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw new Error(`Cannot read ${name}: invalid UTF-8.`);
+  }
 }
-export interface SkippedFile { name: string; reason: string }
-export interface Discovery { files: ContextFile[]; skipped: SkippedFile[] }
+export interface SkippedFile {
+  name: string;
+  reason: string;
+}
+export interface Discovery {
+  files: ContextFile[];
+  skipped: SkippedFile[];
+}
 
 /**
  * Resolve an instruction file that is itself a symlink (e.g. CLAUDE.md -> AGENTS.md).
  * Only the last path component may be a link, and the target must be a regular
  * file inside the scan root. Returns the target's repo-relative name, or a reason.
  */
-function resolveLink(root: string, name: string): {target: string} | {reason: string} | undefined {
+function resolveLink(root: string, name: string): { target: string } | { reason: string } | undefined {
   const clean = relativeName(name);
   if (!clean) return;
   const parts = clean.split('/');
@@ -56,20 +71,47 @@ function resolveLink(root: string, name: string): {target: string} | {reason: st
   if (parent && entry(root, parent) !== 'directory') return;
   const full = path.join(root, clean);
   let info: fs.Stats;
-  try { info = fs.lstatSync(full); } catch { return; }
+  try {
+    info = fs.lstatSync(full);
+  } catch {
+    return;
+  }
   if (!info.isSymbolicLink()) return;
   let real: string;
-  try { real = fs.realpathSync(full); } catch { return {reason: 'broken symlink'}; }
+  try {
+    real = fs.realpathSync(full);
+  } catch {
+    return { reason: 'broken symlink' };
+  }
   const rel = path.relative(fs.realpathSync(root), real);
-  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return {reason: 'symlink points outside the repository'};
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return { reason: 'symlink points outside the repository' };
   const target = rel.split(path.sep).join('/');
-  if (entry(root, target) !== 'file') return {reason: `symlink target ${target} is not a regular file`};
-  return {target};
+  if (entry(root, target) !== 'file') return { reason: `symlink target ${target} is not a regular file` };
+  return { target };
 }
 
 /** Directories never searched in recursive mode (dependencies, build output, VCS). */
-export const DEFAULT_EXCLUDES = ['node_modules', '.git', '.hg', '.svn', 'dist', 'build', 'out', 'coverage', 'vendor',
-  'target', '.next', '.nuxt', '.turbo', '.cache', '.venv', 'venv', '__pycache__', '.gradle', '.idea'];
+export const DEFAULT_EXCLUDES = [
+  'node_modules',
+  '.git',
+  '.hg',
+  '.svn',
+  'dist',
+  'build',
+  'out',
+  'coverage',
+  'vendor',
+  'target',
+  '.next',
+  '.nuxt',
+  '.turbo',
+  '.cache',
+  '.venv',
+  'venv',
+  '__pycache__',
+  '.gradle',
+  '.idea',
+];
 const MAX_DIRECTORIES = 20000;
 const MAX_RULE_DEPTH = 8;
 
@@ -89,7 +131,11 @@ export function scopeOf(name: string): string {
   const parts = name.split('/');
   const cursor = parts.findIndex((p, i) => p === '.cursor' && parts[i + 1] === 'rules');
   if (cursor >= 0) return parts.slice(0, cursor).join('/');
-  if (parts.length >= 2 && parts[parts.length - 2] === '.github' && parts[parts.length - 1] === 'copilot-instructions.md') {
+  if (
+    parts.length >= 2 &&
+    parts[parts.length - 2] === '.github' &&
+    parts[parts.length - 1] === 'copilot-instructions.md'
+  ) {
     return parts.slice(0, -2).join('/');
   }
   return parts.slice(0, -1).join('/');
@@ -101,7 +147,13 @@ const join = (dir: string, name: string) => (dir ? dir + '/' + name : name);
 function ruleFiles(root: string, dir: string, depth = 0): string[] {
   if (depth > MAX_RULE_DEPTH || entry(root, dir) !== 'directory') return [];
   const found: string[] = [];
-  for (const item of fs.readdirSync(path.join(root, dir), {withFileTypes: true}).sort((a, b) => a.name < b.name ? -1 : 1)) {
+  let items: fs.Dirent[];
+  try {
+    items = fs.readdirSync(path.join(root, dir), { withFileTypes: true });
+  } catch {
+    return [];
+  } // unreadable: skip, as in the recursive walk
+  for (const item of items.sort((a, b) => (a.name < b.name ? -1 : 1))) {
     const rel = join(dir, item.name);
     if (item.isDirectory()) found.push(...ruleFiles(root, rel, depth + 1));
     else if (item.isFile() && item.name.endsWith('.mdc')) found.push(rel);
@@ -121,15 +173,19 @@ function subdirectories(root: string, exclude: string[]): string[] {
   const skipPaths = new Set(exclude);
   const result: string[] = [];
   const queue = [''];
-  let visited = 0;
-  while (queue.length) {
-    const dir = queue.shift()!;
-    if (++visited > MAX_DIRECTORIES) {
+  // Index-based breadth-first walk: Array#shift is O(n) and makes large trees quadratic.
+  for (let head = 0; head < queue.length; head++) {
+    const dir = queue[head];
+    if (head >= MAX_DIRECTORIES) {
       throw new Error(`Recursive scan stopped after ${MAX_DIRECTORIES} directories; add large folders to "exclude".`);
     }
     let items: fs.Dirent[];
-    try { items = fs.readdirSync(path.join(root, dir), {withFileTypes: true}); } catch { continue; }
-    for (const item of items.sort((a, b) => a.name < b.name ? -1 : 1)) {
+    try {
+      items = fs.readdirSync(path.join(root, dir), { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const item of items.sort((a, b) => (a.name < b.name ? -1 : 1))) {
       // Real directories only: never follow symlinked directories out of the tree.
       if (!item.isDirectory() || skipNames.has(item.name)) continue;
       const rel = join(dir, item.name);
@@ -152,7 +208,12 @@ export function discoverAll(root: string, names: string[], options: DiscoveryOpt
     // Root-anchored entries like `.github/copilot-instructions.md` stay root-only.
     const local = names.filter(n => !n.includes('/') || /^\.cursor\/rules\/?$/.test(n));
     for (const dir of subdirectories(root, options.exclude ?? [])) {
-      candidates = candidates.concat(expand(root, local.map(n => join(dir, n))));
+      candidates = candidates.concat(
+        expand(
+          root,
+          local.map(n => join(dir, n)),
+        ),
+      );
     }
   }
   const wanted = new Set(candidates);
@@ -161,22 +222,31 @@ export function discoverAll(root: string, names: string[], options: DiscoveryOpt
     if (kind === 'missing') continue;
     if (kind === 'unsupported') {
       const link = resolveLink(root, name);
-      if (link && 'reason' in link) { skipped.push({name, reason: link.reason}); continue; }
+      if (link && 'reason' in link) {
+        skipped.push({ name, reason: link.reason });
+        continue;
+      }
       if (link) {
         // Scan the real file once, under its real name, so findings and fixes point at it.
         const alias = seen.has(link.target) || (wanted.has(link.target) && entry(root, link.target) === 'file');
-        if (alias) { skipped.push({name, reason: `symlink to ${link.target}, which is scanned directly`}); continue; }
-        files.push({name: link.target, content: readRepoFile(root, link.target)!});
+        if (alias) {
+          skipped.push({ name, reason: `symlink to ${link.target}, which is scanned directly` });
+          continue;
+        }
+        files.push({ name: link.target, content: readRepoFile(root, link.target)! });
         seen.add(link.target);
-        skipped.push({name, reason: `symlink; scanned as ${link.target}`});
+        skipped.push({ name, reason: `symlink; scanned as ${link.target}` });
         continue;
       }
     }
     if (seen.has(name)) continue;
     const content = readRepoFile(root, name);
-    if (content !== undefined) { files.push({name, content}); seen.add(name); }
+    if (content !== undefined) {
+      files.push({ name, content });
+      seen.add(name);
+    }
   }
-  return {files, skipped};
+  return { files, skipped };
 }
 export function discover(root: string, names: string[], options: DiscoveryOptions = {}): ContextFile[] {
   return discoverAll(root, names, options).files;

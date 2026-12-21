@@ -1,29 +1,56 @@
 import { Config, RuleId, RuleSetting } from './types';
 import { readRepoFile, relativeName } from './repository';
-import {DEFAULT_WARNING_DAYS, validateWarningDays} from './expiry/core';
+import { DEFAULT_WARNING_DAYS, validateWarningDays } from './expiry/core';
 
-export const RULE_IDS: RuleId[] = ['dead-paths', 'dead-scripts', 'token-bloat', 'conflicting-tools', 'context-expiry', 'context-expiry-soon'];
+export const RULE_IDS: RuleId[] = [
+  'dead-paths',
+  'dead-scripts',
+  'token-bloat',
+  'conflicting-tools',
+  'context-expiry',
+  'context-expiry-soon',
+];
 // A trailing '/' marks a directory of Cursor rule files (*.mdc), searched within that directory.
-export const DEFAULT_FILES = ['CLAUDE.md', '.cursorrules', 'AGENTS.md', 'GEMINI.md', '.github/copilot-instructions.md', '.cursor/rules/'];
+export const DEFAULT_FILES = [
+  'CLAUDE.md',
+  '.cursorrules',
+  'AGENTS.md',
+  'GEMINI.md',
+  '.github/copilot-instructions.md',
+  '.cursor/rules/',
+];
 export const CONFIG_FILE = '.context-expiry.json';
 export const LEGACY_CONFIG_FILE = '.contextlintrc.json';
 
 export function defaults(): Config {
   return {
     files: [...DEFAULT_FILES],
-    rules: {'dead-paths': 'error', 'dead-scripts': 'error', 'token-bloat': 'warning', 'conflicting-tools': 'error', 'context-expiry': 'error', 'context-expiry-soon': 'warning'},
+    rules: {
+      'dead-paths': 'error',
+      'dead-scripts': 'error',
+      'token-bloat': 'warning',
+      'conflicting-tools': 'error',
+      'context-expiry': 'error',
+      'context-expiry-soon': 'warning',
+    },
     maxTokens: 2000,
     expiryWarningDays: DEFAULT_WARNING_DAYS,
-    ignorePaths: [], ignoreScripts: [], pathReplacements: Object.create(null), scriptReplacements: Object.create(null),
-    recursive: false, exclude: []
+    ignorePaths: [],
+    ignoreScripts: [],
+    pathReplacements: Object.create(null),
+    scriptReplacements: Object.create(null),
+    recursive: false,
+    exclude: [],
   };
 }
 function object(value: unknown, label: string): Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error(`${label} must be an object`);
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    throw new Error(`${label} must be an object`);
   return value as Record<string, unknown>;
 }
 function stringList(value: unknown, label: string, validate: (s: string) => boolean): string[] {
-  if (!Array.isArray(value) || !value.every(x => typeof x === 'string' && validate(x))) throw new Error(`Invalid ${label}: expected a list of valid strings`);
+  if (!Array.isArray(value) || !value.every(x => typeof x === 'string' && validate(x)))
+    throw new Error(`Invalid ${label}: expected a list of valid strings`);
   return [...new Set(value as string[])];
 }
 export const scriptName = (s: string) => /^[a-zA-Z0-9_:@.-]+$/.test(s) && !s.startsWith('-');
@@ -52,7 +79,11 @@ export function loadConfig(root: string, custom?: string): Config {
   }
   let val: unknown;
   // Windows editors and PowerShell 5.1 often prepend a UTF-8 BOM; JSON.parse rejects it.
-  try { val = JSON.parse(raw.replace(/^\uFEFF/, '')); } catch { throw new Error(`Invalid JSON in ${file}`); }
+  try {
+    val = JSON.parse(raw.replace(/^\uFEFF/, ''));
+  } catch {
+    throw new Error(`Invalid JSON in ${file}`);
+  }
   const input = object(val, file);
   const config = defaults();
   for (const key of Object.keys(input)) {
@@ -60,7 +91,9 @@ export function loadConfig(root: string, custom?: string): Config {
   }
   if (input.files !== undefined) {
     // Keep a trailing '/' so a rules directory stays distinguishable from a file.
-    config.files = [...new Set(stringList(input.files, 'files', safeName).map(s => relativeName(s)! + (s.endsWith('/') ? '/' : '')))];
+    config.files = [
+      ...new Set(stringList(input.files, 'files', safeName).map(s => relativeName(s)! + (s.endsWith('/') ? '/' : ''))),
+    ];
     if (!config.files.length) throw new Error('files must not be empty');
   }
   if (input.rules !== undefined) {
@@ -72,20 +105,28 @@ export function loadConfig(root: string, custom?: string): Config {
     }
   }
   if (input.maxTokens !== undefined) {
-    if (!Number.isSafeInteger(input.maxTokens) || (input.maxTokens as number) < 1) throw new Error('maxTokens must be a positive integer');
+    if (!Number.isSafeInteger(input.maxTokens) || (input.maxTokens as number) < 1)
+      throw new Error('maxTokens must be a positive integer');
     config.maxTokens = input.maxTokens as number;
   }
-  if (input.expiryWarningDays !== undefined && input.warningDays !== undefined) throw new Error("Specify either expiryWarningDays or warningDays, not both.");
-  const warningDays=input.expiryWarningDays !== undefined ? input.expiryWarningDays : input.warningDays;
-  if (input.expiryWarningDays !== undefined || input.warningDays !== undefined) config.expiryWarningDays = validateWarningDays(warningDays as number);
-  if (input.ignorePaths !== undefined) config.ignorePaths = stringList(input.ignorePaths, 'ignorePaths', safeName).map(s => relativeName(s)!);
-  if (input.ignoreScripts !== undefined) config.ignoreScripts = stringList(input.ignoreScripts, 'ignoreScripts', scriptName);
-  if (input.pathReplacements !== undefined) config.pathReplacements = replacements(input.pathReplacements, 'pathReplacements', safeName);
+  if (input.expiryWarningDays !== undefined && input.warningDays !== undefined)
+    throw new Error('Specify either expiryWarningDays or warningDays, not both.');
+  const warningDays = input.expiryWarningDays !== undefined ? input.expiryWarningDays : input.warningDays;
+  if (input.expiryWarningDays !== undefined || input.warningDays !== undefined)
+    config.expiryWarningDays = validateWarningDays(warningDays as number);
+  if (input.ignorePaths !== undefined)
+    config.ignorePaths = stringList(input.ignorePaths, 'ignorePaths', safeName).map(s => relativeName(s)!);
+  if (input.ignoreScripts !== undefined)
+    config.ignoreScripts = stringList(input.ignoreScripts, 'ignoreScripts', scriptName);
+  if (input.pathReplacements !== undefined)
+    config.pathReplacements = replacements(input.pathReplacements, 'pathReplacements', safeName);
   if (input.recursive !== undefined) {
     if (typeof input.recursive !== 'boolean') throw new Error('recursive must be true or false');
     config.recursive = input.recursive;
   }
-  if (input.exclude !== undefined) config.exclude = stringList(input.exclude, 'exclude', safeName).map(s => relativeName(s)!);
-  if (input.scriptReplacements !== undefined) config.scriptReplacements = replacements(input.scriptReplacements, 'scriptReplacements', scriptName);
+  if (input.exclude !== undefined)
+    config.exclude = stringList(input.exclude, 'exclude', safeName).map(s => relativeName(s)!);
+  if (input.scriptReplacements !== undefined)
+    config.scriptReplacements = replacements(input.scriptReplacements, 'scriptReplacements', scriptName);
   return config;
 }
